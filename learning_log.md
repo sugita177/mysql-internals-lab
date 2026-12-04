@@ -301,3 +301,13 @@
   - Dry-run で `100 件` を確認後、2,000 件ごとのチャンク分割で 1 回目は合計 `100 件`（各 20 件）更新され、2 回目の再実行では `0 件`（二重適用なし）となった。
 - **実務への応用ポイント:**
   - 本番バッチパッチは必ず「Dry-run → 主キー範囲チャンク分割＋短いスリープ → 冪等条件」の 3 点セットで実装する。
+
+### [Phase 6-5] `mysqlbinlog` / binlog による変更履歴調査の基礎（2026-12-04）
+
+- **学んだ原理・内部構造:**
+  - `binlog_format = ROW` のバイナリログには、トランザクションごとに `Anonymous_Gtid` → `Query (BEGIN)` → `Table_map` → `Update_rows` / `Delete_rows` / `Write_rows` → `Xid (COMMIT)` のイベントが記録される。
+  - `mysqlbinlog --base64-output=DECODE-ROWS -vv` を使うと、誤更新・誤削除前の全カラム値を疑似 SQL として復元できる（なお `mysql:8.4` 最小イメージには `mysqlbinlog` が同梱されていないため、`SHOW BINLOG EVENTS` でイベント構造とポジション範囲を確認した）。
+- **観測した事実:**
+  - `products.id = 10` の更新（`pos=158` 〜 `610`）を `SHOW BINLOG EVENTS` で確認し、`Table_map (table_id: 83 internals_lab.products)`、`Update_rows`、`Xid (COMMIT)` の流れを特定できた。
+- **実務への応用ポイント:**
+  - 誤操作インシデント時は被害時刻・ポジション範囲を `SHOW BINLOG EVENTS` や `mysqlbinlog` で絞り込み、変更前イメージから復旧 SQL を組み立てる。
