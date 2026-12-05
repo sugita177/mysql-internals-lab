@@ -333,3 +333,14 @@
   - また `updateOrInsert` で既存値と同じ値を渡して `rowCount() === 0` だった場合は `sticky` が発動しないことも観測・ソース確認した。
 - **実務への応用ポイント:**
   - Read/Write 分離時は原則 `'sticky' => true` を有効にし、リダイレクト直後や決済・非同期ジョブ発火直前など最新値が必須の参照には `->useWritePdo()` を使う。
+
+### [Phase 7-3] コネクション管理とコネクション枯渇対策（2026-12-05）
+
+- **学んだ原理・内部構造:**
+  - MySQL は「1 Connection = 1 Thread」モデルであり、従来の PHP-FPM は 1 リクエストごとに独立した接続を張るため、Web 台数 × ワーカー数の総和が `max_connections` を超えると `1040 Too many connections` で障害になる。
+  - `PDO::ATTR_PERSISTENT` はワーカー数分の `Sleep` 接続占有やセッション状態汚染を招きやすく、サーバーレスや大規模 PHP 環境では ProxySQL / RDS Proxy によるコネクションプーリング（トランザクション多重化）が有効になる。
+- **観測した事実:**
+  - デフォルト設定が `max_connections = 151`、`wait_timeout = 28800s`（8時間）であることを確認した。
+  - 独立コネクションを 10 本張ると `Threads_connected` が `1` → `11` に増え、`disconnect()` すると `1` に戻ることを確認した。
+- **実務への応用ポイント:**
+  - アプリの最大同時ワーカー数＋バッチ数を `max_connections` 未満に設計し、`wait_timeout` の短縮や必要に応じたコネクションプロキシ導入を検討する。
