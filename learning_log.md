@@ -311,3 +311,14 @@
   - `products.id = 10` の更新（`pos=158` 〜 `610`）を `SHOW BINLOG EVENTS` で確認し、`Table_map (table_id: 83 internals_lab.products)`、`Update_rows`、`Xid (COMMIT)` の流れを特定できた。
 - **実務への応用ポイント:**
   - 誤操作インシデント時は被害時刻・ポジション範囲を `SHOW BINLOG EVENTS` や `mysqlbinlog` で絞り込み、変更前イメージから復旧 SQL を組み立てる。
+
+### [Phase 7-1] 深いページネーション（`OFFSET` 問題）と Seek 法（2026-12-05）
+
+- **学んだ原理・内部構造:**
+  - `LIMIT 20 OFFSET 95000` は 95,001 行目へ直接ジャンプせず、先頭から 95,020 行を読んで 95,000 行を破棄するため深くなるほど劣化する。
+  - **遅延結合（Deferred Join）:** `INNER JOIN (SELECT id ... LIMIT 20 OFFSET 95000)` の派生テーブル（MySQL では `IN` サブクエリ内の `LIMIT` はエラー `1235` で不可）で `id` だけ軽く絞ってから本体を結合することで負荷を軽減できる。
+  - **Seek 法（カーソルベース）:** `WHERE id > 95000 ORDER BY id LIMIT 20` により B+Tree で一発ジャンプするためデータ量が増えても常に一定速度になる。
+- **観測した事実:**
+  - 100,000 件の `perf_logs` で `95000` 行目付近を取得したところ、`1_offset_naive`（`22.87 ms`, 実読込 `95,020` 行）→ `2_deferred_join`（`11.22 ms`）→ `3_seek_method`（`0.55 ms`, 実読込 `20` 行・約 41 倍高速）となった。
+- **実務への応用ポイント:**
+  - 無限スクロールや次へ/前へ UI には Laravel の `cursorPaginate()`（Seek 法）を採用し、ページ番号 UI が必須の管理画面では遅延結合＋最大ページ数制限を検討する。
