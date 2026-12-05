@@ -104,5 +104,5 @@
   - `mysql.slow_log` / `mysqldumpslow` と `performance_schema.events_statements_summary_by_digest` を使ってボトルネッククエリを特定する実務フローを実践する
 - [x] **7-5. バルク処理・パーティショニングとアーカイブ戦略（発展）**
   - ループ `INSERT` vs バルク `INSERT`（トランザクションまとめ）の速度ベンチマーク、肥大化テーブルのパーティショニング（Partition Pruning）と履歴データのアーカイブ設計を学ぶ
-- [ ] **7-6. ウィンドウ関数によるクエリ高速化と `EXPLAIN ANALYZE` 比較**
+- [x] **7-6. ウィンドウ関数によるクエリ高速化と `EXPLAIN ANALYZE` 比較**
   - 自己結合・相関サブクエリ（「グループごとの最新 N 件」「累計・前日比」）を `ROW_NUMBER()` / `SUM() OVER` / `LAG()` に置き換え、一時テーブル・ソートのコストと実測速度を比較する
