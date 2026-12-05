@@ -100,7 +100,7 @@
   - Read/Write 分離構成（Laravel の `read`/`write` 接続と `sticky` オプション）における Read-after-Write 不整合とアプリ側の対処設計を整理する
 - [x] **7-3. コネクション管理（PHP の 1 リクエスト 1 接続特性とコネクション枯渇）**
   - `max_connections`、`wait_timeout`、Persistent Connection の罠、およびコネクションプーリング（ProxySQL / RDS Proxy）の役割を理解する
-- [ ] **7-4. スロークエリログ解析とパフォーマンス調査の定石**
+- [x] **7-4. スロークエリログ解析とパフォーマンス調査の定石**
   - `mysql.slow_log` / `mysqldumpslow` と `performance_schema.events_statements_summary_by_digest` を使ってボトルネッククエリを特定する実務フローを実践する
 - [ ] **7-5. バルク処理・パーティショニングとアーカイブ戦略（発展）**
   - ループ `INSERT` vs バルク `INSERT`（トランザクションまとめ）の速度ベンチマーク、肥大化テーブルのパーティショニング（Partition Pruning）と履歴データのアーカイブ設計を学ぶ
