@@ -352,5 +352,17 @@
   - `performance_schema.events_statements_summary_by_digest` はメモリ上に正規化 SQL ごとの累計時間（`SUM_TIMER_WAIT`）と実行回数（`COUNT_STAR`）を集計するため、スロークエリログに載らない「数ミリ秒 × 大量実行（N+1 等）」の真犯人を特定できる（コンテナ再起動でリセットされる）。
 - **観測した事実:**
   - `mysql.slow_log` から `SELECT SLEEP(0.6)`（`lock=0.000s, examined=1000`）と、Phase 3-3 で発生した `update job_tasks`（`time=15.038s, lock=15.033s, examined=1`）の違いを確認できた。
+  - `events_statements_summary_by_digest` には Laravel 接続初期化時の `COM_QUERY`（`USE` / `SET NAMES`）は記録された一方、Laravel 標準の `PDO::ATTR_EMULATE_PREPARES => false`（バイナリプロトコル `COM_STMT_EXECUTE`）で実行した `SELECT SLEEP(0.6)` は記録されないことを確認した。
 - **実務への応用ポイント:**
-  - パフォーマンス調査は「`slow_query_log`（単発の重い SQL）＋ `events_statements_summary_by_digest`（累計負荷の高い SQL）＋ `EXPLAIN ANALYZE`」の 3 点セットで原因を特定する。
+  - パフォーマンス調査は「`slow_query_log`（バイナリプロトコルのプリペアド文も確実に記録される）＋ `events_statements_summary_by_digest`＋ APM ＋ `EXPLAIN ANALYZE`」を組み合わせて原因を特定する。
+
+### [Phase 7-5] パーティショニングと高速アーカイブ戦略（2026-12-05）
+
+- **学んだ原理・内部構造:**
+  - `RANGE` パーティショニングでは物理ファイル（`.ibd`）と B+Tree がパーティション単位に分割されるため、一意性チェックが自パーティション内で完結するようすべての `PRIMARY KEY` / `UNIQUE` キーにパーティションキーを含める必要がある。
+  - `WHERE` 句にパーティションキーを含めると該当パーティションだけを読む（Partition Pruning）が効き、古い月データの削除も `DELETE`（行ロック・Undo・ROW binlog 増大）ではなく `TRUNCATE / DROP PARTITION` で物理ファイルを一瞬で破棄できる。
+- **観測した事実:**
+  - `log_month = 202611` 指定時は `partitions=p202611 (rows=1000)`、未指定時は `partitions=p202610,p202611,p202612,pmax (rows=3000)` となった。
+  - `ALTER TABLE partitioned_logs TRUNCATE PARTITION p202610` が `36 ms` で完了し、`202611`・`202612` の各 1,000 件だけが残ることを確認した。
+- **実務への応用ポイント:**
+  - 肥大化するログ・履歴テーブルで「検索は常に日付範囲を含む」「古い月単位で削除したい」場合は `RANGE` パーティショニングが有効。
