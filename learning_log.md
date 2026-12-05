@@ -344,3 +344,13 @@
   - 独立コネクションを 10 本張ると `Threads_connected` が `1` → `11` に増え、`disconnect()` すると `1` に戻ることを確認した。
 - **実務への応用ポイント:**
   - アプリの最大同時ワーカー数＋バッチ数を `max_connections` 未満に設計し、`wait_timeout` の短縮や必要に応じたコネクションプロキシ導入を検討する。
+
+### [Phase 7-4] スロークエリログ解析と Digest 統計調査（2026-12-05）
+
+- **学んだ原理・内部構造:**
+  - `mysql.slow_log`（`slow_query_log`）では `query_time` と `lock_time` を比較することで「SQL 自体が遅い」のか「ロック待ちで詰まっていただけ」なのかを切り分けでき、`rows_examined` と `rows_sent` の乖離でインデックス不足を見抜ける。
+  - `performance_schema.events_statements_summary_by_digest` はメモリ上に正規化 SQL ごとの累計時間（`SUM_TIMER_WAIT`）と実行回数（`COUNT_STAR`）を集計するため、スロークエリログに載らない「数ミリ秒 × 大量実行（N+1 等）」の真犯人を特定できる（コンテナ再起動でリセットされる）。
+- **観測した事実:**
+  - `mysql.slow_log` から `SELECT SLEEP(0.6)`（`lock=0.000s, examined=1000`）と、Phase 3-3 で発生した `update job_tasks`（`time=15.038s, lock=15.033s, examined=1`）の違いを確認できた。
+- **実務への応用ポイント:**
+  - パフォーマンス調査は「`slow_query_log`（単発の重い SQL）＋ `events_statements_summary_by_digest`（累計負荷の高い SQL）＋ `EXPLAIN ANALYZE`」の 3 点セットで原因を特定する。
