@@ -96,7 +96,7 @@
 
 - [x] **7-1. 深いページネーション（`OFFSET` 問題）とカーソルベースページネーション（Seek 法）**
   - `LIMIT 20 OFFSET 100000` が遅くなる理由（遅延結合 vs Seek 法）を大量データで実測比較する
-- [ ] **7-2. レプリケーション遅延（Replication Lag）による書き込み直後の参照不整合**
+- [x] **7-2. レプリケーション遅延（Replication Lag）による書き込み直後の参照不整合**
   - Read/Write 分離構成（Laravel の `read`/`write` 接続と `sticky` オプション）における Read-after-Write 不整合とアプリ側の対処設計を整理する
 - [ ] **7-3. コネクション管理（PHP の 1 リクエスト 1 接続特性とコネクション枯渇）**
   - `max_connections`、`wait_timeout`、Persistent Connection の罠、およびコネクションプーリング（ProxySQL / RDS Proxy）の役割を理解する

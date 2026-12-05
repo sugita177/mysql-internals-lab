@@ -322,3 +322,14 @@
   - 100,000 件の `perf_logs` で `95000` 行目付近を取得したところ、`1_offset_naive`（`22.87 ms`, 実読込 `95,020` 行）→ `2_deferred_join`（`11.22 ms`）→ `3_seek_method`（`0.55 ms`, 実読込 `20` 行・約 41 倍高速）となった。
 - **実務への応用ポイント:**
   - 無限スクロールや次へ/前へ UI には Laravel の `cursorPaginate()`（Seek 法）を採用し、ページ番号 UI が必須の管理画面では遅延結合＋最大ページ数制限を検討する。
+
+### [Phase 7-2] レプリケーション遅延と Read-after-Write 不整合（2026-12-05）
+
+- **学んだ原理・内部構造:**
+  - Read/Write 分離構成では、Primary への書き込みから Read Replica への binlog 反映までに遅延が生じるため、書き込み直後の `SELECT` が古い値や `Not Found` を返すことがある。
+  - Laravel の `'sticky' => true` は、**同一リクエスト内で `rowCount() > 0` の変更** が起きた場合に以降の `SELECT` を Write PDO へ自動ルーティングする（ただし別リクエストへのリダイレクト跨ぎには効かないため、必要に応じて `->useWritePdo()` を明示する）。
+- **観測した事実:**
+  - `rw_non_sticky` では書き込み後も Read PDO（`361`）が使われ続けたのに対し、`rw_sticky` では変更後（`rowCount() > 0`）の `SELECT` が自動的に Write PDO（`362`）へ切り替わることを確認した。
+  - また `updateOrInsert` で既存値と同じ値を渡して `rowCount() === 0` だった場合は `sticky` が発動しないことも観測・ソース確認した。
+- **実務への応用ポイント:**
+  - Read/Write 分離時は原則 `'sticky' => true` を有効にし、リダイレクト直後や決済・非同期ジョブ発火直前など最新値が必須の参照には `->useWritePdo()` を使う。
